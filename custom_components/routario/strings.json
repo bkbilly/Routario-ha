@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Routario",
+        "description": "A webhook endpoint will be registered in Home Assistant.\n\nAdd the following URL to your Routario account under **User Settings → Webhooks**:\n\n`{webhook_url}`\n\nDevices will appear automatically as position updates are received."
+      }
+    },
+    "create_entry": {
+      "default": "Routario integration is active. Devices appear as position updates arrive."
+    },
+    "abort": {
+      "already_configured": "Routario is already configured."
+    }
+  }
+}
