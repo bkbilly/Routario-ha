@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.components.webhook import async_register, async_unregister
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from .const import DOMAIN, PLATFORMS, SIGNAL_UPDATE
+from .const import DOMAIN, PLATFORMS, SIGNAL_UPDATE, EVENT_ALERT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +26,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         imei = data.get("imei")
         if not imei:
             _LOGGER.warning("Routario: webhook payload missing 'imei'")
+            return
+
+        if data.get("event") == "alert":
+            hass.bus.async_fire(EVENT_ALERT, {
+                "imei":         imei,
+                "device_id":    data.get("device_id"),
+                "device_name":  data.get("device_name"),
+                "alert_type":   data.get("alert_type"),
+                "severity":     data.get("severity"),
+                "message":      data.get("message"),
+                "latitude":     data.get("latitude"),
+                "longitude":    data.get("longitude"),
+                "timestamp":    data.get("timestamp"),
+                "metadata":     data.get("metadata", {}),
+            })
+            _LOGGER.debug("Routario: alert event fired — %s: %s", data.get("alert_type"), data.get("message"))
             return
 
         store = hass.data[DOMAIN][entry.entry_id]
