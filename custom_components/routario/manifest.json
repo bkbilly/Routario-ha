@@ -1,11 +1,13 @@
 {
   "domain": "routario",
   "name": "Routario",
-  "version": "1.0.0",
-  "codeowners": ["@bkbilly"],
-  "dependencies": ["webhook"],
   "after_dependencies": ["http"],
+  "codeowners": ["@bkbilly"],
   "config_flow": true,
+  "dependencies": ["webhook"],
+  "documentation": "https://github.com/bkbilly/routario-ha",
+  "integration_type": "hub",
   "iot_class": "local_push",
-  "integration_type": "hub"
+  "issue_tracker": "https://github.com/bkbilly/routario-ha/issues",
+  "version": "1.0.0"
 }
