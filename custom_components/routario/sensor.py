@@ -16,7 +16,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, SIGNAL_UPDATE
@@ -39,21 +38,23 @@ async def async_setup_entry(
 
     @callback
     def handle_update(imei: str, data: dict, is_new: bool) -> None:
-        if is_new:
+        sensors_dict = data.get("sensors")
+        if not isinstance(sensors_dict, dict):
+            sensors_dict = {}
+
+        if imei not in sensors:
             entities = _create_static_sensors(imei, data)
-            for key, value in (data.get("sensors") or {}).items():
+            for key, value in sensors_dict.items():
                 if not isinstance(value, bool):
                     entities.append(RoutarioDynamicSensor(imei, key, data))
             sensors[imei] = {e.unique_id: e for e in entities}
             async_add_entities(entities)
         else:
-            if imei not in sensors:
-                return
             for entity in sensors[imei].values():
                 entity.handle_update(data)
             # Discover new numeric/string sensor keys
             new_entities = []
-            for key, value in (data.get("sensors") or {}).items():
+            for key, value in sensors_dict.items():
                 if isinstance(value, bool):
                     continue
                 uid = f"{DOMAIN}_{imei}_sensor_{key}"
@@ -99,6 +100,7 @@ def _create_static_sensors(imei: str, data: dict) -> list[SensorEntity]:
 
 class RoutarioStaticSensor(SensorEntity):
     _attr_should_poll = False
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -114,9 +116,8 @@ class RoutarioStaticSensor(SensorEntity):
         self._imei = imei
         self._key = key
         self._data = data
-        device_name = data.get("device_name", imei)
         self._attr_unique_id = f"{DOMAIN}_{imei}_sensor_{key}"
-        self._attr_name = f"{device_name} {label}"
+        self._attr_name = label
         self._attr_device_class = device_class
         self._attr_native_unit_of_measurement = unit
         self._attr_state_class = state_class
@@ -135,14 +136,14 @@ class RoutarioStaticSensor(SensorEntity):
 
 class RoutarioLastSeenSensor(SensorEntity):
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
     def __init__(self, imei: str, data: dict) -> None:
         self._imei = imei
         self._data = data
-        device_name = data.get("device_name", imei)
         self._attr_unique_id = f"{DOMAIN}_{imei}_last_seen"
-        self._attr_name = f"{device_name} Last Seen"
+        self._attr_name = "Last Seen"
         self._attr_device_info = _device_info(imei, data)
 
     @property
@@ -164,16 +165,16 @@ class RoutarioLastSeenSensor(SensorEntity):
 
 class RoutarioDynamicSensor(SensorEntity):
     _attr_should_poll = False
+    _attr_has_entity_name = True
 
     def __init__(self, imei: str, key: str, data: dict) -> None:
         self._imei = imei
         self._key = key
         self._data = data
-        device_name = data.get("device_name", imei)
         label = key.replace("_", " ").title()
         hints = _SENSOR_HINTS.get(key, (None, None, SensorStateClass.MEASUREMENT, None))
         self._attr_unique_id = f"{DOMAIN}_{imei}_sensor_{key}"
-        self._attr_name = f"{device_name} {label}"
+        self._attr_name = label
         self._attr_device_class = hints[0]
         self._attr_native_unit_of_measurement = hints[1]
         self._attr_state_class = hints[2]
@@ -182,7 +183,10 @@ class RoutarioDynamicSensor(SensorEntity):
 
     @property
     def native_value(self):
-        return (self._data.get("sensors") or {}).get(self._key)
+        sensors = self._data.get("sensors")
+        if isinstance(sensors, dict):
+            return sensors.get(self._key)
+        return None
 
     @callback
     def handle_update(self, data: dict) -> None:

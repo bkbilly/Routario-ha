@@ -17,11 +17,11 @@ async def async_setup_entry(
 
     @callback
     def handle_update(imei: str, data: dict, is_new: bool) -> None:
-        if is_new:
+        if imei not in trackers:
             entity = RoutarioTracker(imei, data)
             trackers[imei] = entity
             async_add_entities([entity])
-        elif imei in trackers:
+        else:
             trackers[imei].handle_update(data)
 
     entry.async_on_unload(
@@ -34,12 +34,13 @@ async def async_setup_entry(
 class RoutarioTracker(TrackerEntity):
     _attr_should_poll = False
     _attr_source_type = SourceType.GPS
+    _attr_has_entity_name = True
+    _attr_name = None
 
     def __init__(self, imei: str, data: dict) -> None:
         self._imei = imei
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_{imei}_tracker"
-        self._attr_name = data.get("device_name", imei)
         self._attr_device_info = _device_info(imei, data)
 
     @property
