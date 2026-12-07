@@ -131,7 +131,18 @@ class RoutarioStaticSensor(SensorEntity):
     @callback
     def handle_update(self, data: dict) -> None:
         self._data = data
-        self.async_write_ha_state()
+        if self.hass is not None:
+            self.async_write_ha_state()
+
+
+def _parse_iso_datetime(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return None
 
 
 class RoutarioLastSeenSensor(SensorEntity):
@@ -148,19 +159,13 @@ class RoutarioLastSeenSensor(SensorEntity):
 
     @property
     def native_value(self) -> datetime | None:
-        ts = self._data.get("timestamp")
-        if not ts:
-            return None
-        try:
-            dt = datetime.fromisoformat(ts)
-            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-        except (ValueError, TypeError):
-            return None
+        return _parse_iso_datetime(self._data.get("timestamp"))
 
     @callback
     def handle_update(self, data: dict) -> None:
         self._data = data
-        self.async_write_ha_state()
+        if self.hass is not None:
+            self.async_write_ha_state()
 
 
 class RoutarioDynamicSensor(SensorEntity):
@@ -172,7 +177,16 @@ class RoutarioDynamicSensor(SensorEntity):
         self._key = key
         self._data = data
         label = key.replace("_", " ").title()
-        hints = _SENSOR_HINTS.get(key, (None, None, SensorStateClass.MEASUREMENT, None))
+        initial_val = (data.get("sensors") or {}).get(key)
+        if key in _SENSOR_HINTS:
+            hints = _SENSOR_HINTS[key]
+        elif isinstance(initial_val, str):
+            if _parse_iso_datetime(initial_val) is not None:
+                hints = (SensorDeviceClass.TIMESTAMP, None, None, EntityCategory.DIAGNOSTIC)
+            else:
+                hints = (None, None, None, None)
+        else:
+            hints = (None, None, SensorStateClass.MEASUREMENT, None)
         self._attr_unique_id = f"{DOMAIN}_{imei}_sensor_{key}"
         self._attr_name = label
         self._attr_device_class = hints[0]
@@ -184,11 +198,15 @@ class RoutarioDynamicSensor(SensorEntity):
     @property
     def native_value(self):
         sensors = self._data.get("sensors")
-        if isinstance(sensors, dict):
-            return sensors.get(self._key)
-        return None
+        if not isinstance(sensors, dict):
+            return None
+        val = sensors.get(self._key)
+        if self._attr_device_class == SensorDeviceClass.TIMESTAMP:
+            return _parse_iso_datetime(val)
+        return val
 
     @callback
     def handle_update(self, data: dict) -> None:
         self._data = data
-        self.async_write_ha_state()
+        if self.hass is not None:
+            self.async_write_ha_state()

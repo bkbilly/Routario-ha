@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 
 from homeassistant.config_entries import ConfigEntry
@@ -18,7 +19,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def handle_webhook(hass, webhook_id, request):
         try:
-            data = await request.json(content_type=None)
+            data = json.loads(await request.text())
         except Exception:
             _LOGGER.warning("Routario: failed to parse webhook payload")
             return
